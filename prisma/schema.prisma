@@ -1,0 +1,109 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "sqlite"
+    url      = "file:./dev.db"
+}
+
+model User {
+    id           String   @id @default(uuid())
+    email        String   @unique
+    passwordHash String
+    role         String   @default("MEMBER")
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    ownedBoards  Board[]
+    boardMembers BoardMember[]
+
+    @@map("users")
+}
+
+model Board {
+    id        String    @id @default(uuid())
+    title     String
+    ownerId   String
+    deletedAt DateTime?
+    createdAt DateTime  @default(now())
+    updatedAt DateTime  @updatedAt
+
+    owner   User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+    members BoardMember[]
+    columns Column[]
+
+    @@map("boards")
+}
+
+model BoardMember {
+    id      String @id @default(uuid())
+    boardId String
+    userId  String
+    role    String @default("MEMBER")
+
+    board User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+    user  Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+    @@unique([boardId, userId])
+    @@map("board_members")
+}
+
+model Column {
+    id        String    @id @default(uuid())
+    boardId   String
+    title     String
+    position  Int
+    deletedAt DateTime?
+    createdAt DateTime  @default(now())
+    updatedAt DateTime  @updatedAt
+
+    board Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+    cards Card[]
+
+    @@map("columns")
+}
+
+model Card {
+    id          String   @id @default(uuid())
+    columnId    String
+    title       String
+    description String?
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    column Column @relation(fields: [columnId], references: [id], onDelete: Cascade)
+    tasks  Task[]
+
+    @@map("cards")
+}
+
+model Task {
+    id          String    @id @default(uuid())
+    cardId      String
+    queueId     String    @unique
+    state       String    @default("QUEUED")
+    ttlMs       Int       @default(60000)
+    enqueuedAt  DateTime  @default(now())
+    startedAt   DateTime?
+    completedAt DateTime?
+    createdAt   DateTime  @default(now())
+    updatedAt   DateTime  @updatedAt
+
+    card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+    @@map("tasks")
+}
+
+model IdempotencyKey {
+    id        String   @id @default(uuid())
+    key       String   @unique
+    response  String
+    expiresAt DateTime
+    createdAt DateTime @default(now())
+
+    @@map("idempotency_keys")
+}
